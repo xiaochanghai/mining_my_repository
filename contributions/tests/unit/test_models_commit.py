@@ -196,6 +196,29 @@ class CommitModelTests(TransactionTestCase):
         self.assertAlmostEqual(2.8, commit.author_experience, 1)
         self.assertEqual(3, commit.total_commits)
 
+    def test_should_count_changed_lines_and_exclude_blank_lines(self):
+        commit = self.first_commit
+        self.assertFalse(commit.has_impact_loc)
+        Modification.objects.create(commit=commit, new_path="src/A.java", change_type=change_type.MODIFIED,
+                                    added=2, diff="\n+int a;\n+")
+        Modification.objects.create(commit=commit, new_path="src/B.java", change_type=change_type.MODIFIED,
+                                    removed=1, diff="\n-int b;")
+
+        self.assertTrue(commit.has_impact_loc)
+        self.assertEqual(3, commit.cloc)
+        self.assertEqual(2, commit.u_cloc)
+
+    def test_should_sum_component_deltas_only_for_the_current_commit(self):
+        commit = self.first_commit
+        self.assertEqual(0.0, commit.total_delta)
+        first = self.first_files_in_the_project_1.directory
+        second = self.first_files_in_the_project_2.directory
+        commit.component_commits.create(component=first, delta_rmd=1.5)
+        commit.component_commits.create(component=second, delta_rmd=-0.25)
+        self.commit_with_author_experience.component_commits.update(delta_rmd=10.0)
+
+        self.assertEqual(1.25, commit.total_delta)
+
     def test_should_clean_commit_metrics(self):
         commit = Commit.objects.create(hash="METRICS", author=self.developer2, committer=self.developer2,
                                        tag=self.tag, compilable=True, mean_rmd_components=10.0,
