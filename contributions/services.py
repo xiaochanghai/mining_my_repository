@@ -57,10 +57,12 @@ class ContributionsService:
 
         current_tag_filter = self.tag_repository.find_by_primary_key(pk=tag_id) if tag_id else None
 
-        if not tag_id:
-            latest_commit_list = self.commit_repository.find_all().order_by("tag_id", "author__name", "committer_date")
+        if current_tag_filter is not None:
+            commits = self.commit_repository.find_all_commits_by_tag(current_tag_filter.pk)
+        else:
+            commits = self.commit_repository.find_all()
 
-        paginator = Paginator(latest_commit_list, 100)
+        paginator = Paginator(commits.order_by("tag_id", "author__name", "committer_date"), 100)
 
         page = request.GET.get('page')
         latest_commit_list = paginator.get_page(page)
